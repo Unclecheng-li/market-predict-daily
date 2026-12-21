@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-21",
+  "generated_at": "2026-12-22T03:35:00+0800",
+  "model": "workbuddy",
+  "prompt_version": "p1",
+  "rules_version": "v1",
+  "market_summary": "全A普涨（4713涨/777跌）、涨停86家、最高4板、成交约1.37万亿，情绪偏暖；但沪深300滞涨，AI/半导体高位回调，地产ETF逆势走强。",
+  "evidence_notes": [],
+  "predictions": [
+    {
+      "target": "000300",
+      "direction": "up",
+      "prob": 0.54,
+      "reason": "普涨情绪偏暖，但权重滞涨、收盘略低于20日线，方向偏多但置信度低"
+    },
+    {
+      "target": "000852",
+      "direction": "up",
+      "prob": 0.62,
+      "reason": "小盘普涨（涨跌比4713/777）、涨停86家、站上20日线且20日+7.7%，动量延续概率较高"
+    },
+    {
+      "target": "518880",
+      "direction": "down",
+      "prob": 0.53,
+      "reason": "黄金窄幅震荡、收盘贴近20日线下方，股市强势压制避险需求，次日略偏弱"
+    },
+    {
+      "target": "688256",
+      "direction": "down",
+      "prob": 0.58,
+      "reason": "年化波动86%，5日-5.9%、距20日线-8.6%，AI算力回调惯性未止"
+    },
+    {
+      "target": "300308",
+      "direction": "down",
+      "prob": 0.53,
+      "reason": "单日-1.4%、5日仍+6.4%，高波动（97%）高位分化，短线偏弱"
+    },
+    {
+      "target": "688981",
+      "direction": "down",
+      "prob": 0.57,
+      "reason": "半导体连续走弱、距20日线-6.5%、20日-3.6%，超跌反弹力度不足"
+    },
+    {
+      "target": "512200",
+      "direction": "up",
+      "prob": 0.57,
+      "reason": "逆势+0.96%且站上20日线、20日+3.8%，小盘普涨下地产补涨或延续"
+    }
+  ],
+  "prev_hash": "genesis",
+  "hash": "bdaf73226f27099a12524faf982f2a1d2444ce4b9cea99f6c25436bbbc7fbc08",
+  "locked_at": "2026-12-22T03:21:41+0800"
+}

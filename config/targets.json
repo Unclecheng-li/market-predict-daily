@@ -1,0 +1,13 @@
+{
+  "rules_version": "v1",
+  "horizon_days": 1,
+  "targets": [
+    {"code": "000300", "secid": "1.000300", "name": "沪深300", "category": "指数", "threshold": 0.003},
+    {"code": "000852", "secid": "1.000852", "name": "中证1000", "category": "指数", "threshold": 0.003},
+    {"code": "518880", "secid": "1.518880", "name": "黄金ETF华安", "category": "黄金", "threshold": 0.003},
+    {"code": "688256", "secid": "1.688256", "name": "寒武纪", "category": "AI算力", "threshold": 0.005},
+    {"code": "300308", "secid": "0.300308", "name": "中际旭创", "category": "AI硬件", "threshold": 0.005},
+    {"code": "688981", "secid": "1.688981", "name": "中芯国际", "category": "科技/半导体", "threshold": 0.005},
+    {"code": "512200", "secid": "1.512200", "name": "房地产ETF南方", "category": "房地产", "threshold": 0.003}
+  ]
+}
