@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Lock predictions, settle against next-session close, rebuild reports, push."""
+"""Lock predictions, settle against each target's next bar, rebuild reports, push (v2)."""
 import argparse
 import json
 import os
@@ -19,7 +19,9 @@ def validate(doc, d, cfg):
     want = sorted(t["code"] for t in cfg["targets"])
     got = sorted(p.get("target") for p in preds if isinstance(p, dict))
     if got != want:
-        errs.append("target set mismatch")
+        errs.append("target set mismatch: %d vs %d" % (len(got), len(want)))
+    snap = C.load_snapshot(d) or {}
+    st = snap.get("targets") or {}
     for pr in preds:
         if not isinstance(pr, dict):
             errs.append("item not object")
@@ -33,6 +35,11 @@ def validate(doc, d, cfg):
         rs = pr.get("reason")
         if not isinstance(rs, str) or not rs.strip() or len(rs) > 120:
             errs.append("%s bad reason" % code)
+        ref = pr.get("ref_bar_date")
+        if not isinstance(ref, str) or not ref:
+            errs.append("%s missing ref_bar_date" % code)
+        elif code in st and ref != st[code].get("bar_date"):
+            errs.append("%s ref_bar_date %s != snapshot bar_date %s" % (code, ref, st[code].get("bar_date")))
     return errs
 
 
@@ -60,42 +67,58 @@ def lock_all(cfg):
     return preds
 
 
+def collect_bars(snap_dates):
+    """code -> {bar_date: close}, merged across all snapshots (handles old + new schema)."""
+    bars = {}
+    for s in snap_dates:
+        doc = C.load_snapshot(s) or {}
+        for code, t in (doc.get("targets") or {}).items():
+            m = bars.setdefault(code, {})
+            if "recent" in t:
+                for d, c in t["recent"]:
+                    m[d] = c
+            elif doc.get("date") and t.get("close") is not None:
+                m[doc["date"]] = t["close"]
+    return bars
+
+
 def settle(cfg, snap_dates, preds):
     rows = C.load_results()
     done = {(r["pred_date"], r["target"], r["horizon"]) for r in rows}
     tmap = C.target_map(cfg)
+    bars = collect_bars(snap_dates)
     new = []
     for d in sorted(preds):
-        base = C.load_snapshot(d)
-        if not base:
-            print("WARN no snapshot %s" % d)
-            continue
-        later = [s for s in snap_dates if s > d]
-        if not later:
-            continue
-        r_date = later[0]
-        res = C.load_snapshot(r_date)
         for pr in preds[d]["predictions"]:
             code = pr["target"]
             hz = int(pr.get("horizon", 1))
             if (d, code, hz) in done:
                 continue
-            bt = base["targets"].get(code)
-            rt = res["targets"].get(code)
-            if not bt or not rt:
-                print("WARN missing target %s" % code)
+            ref = pr.get("ref_bar_date") or d
+            bm = bars.get(code) or {}
+            base = bm.get(ref)
+            if base is None:
+                print("WARN no base bar for %s @%s" % (code, ref))
                 continue
+            future = sorted(x for x in bm if x > ref)
+            if not future:
+                continue
+            r_date = future[0]
+            rc = bm[r_date]
+            prev_dates = sorted(x for x in bm if x < ref)
+            prev_c = bm[prev_dates[-1]] if prev_dates else None
             th = tmap[code]["threshold"]
-            ret = rt["close"] / bt["close"] - 1
+            ret = rc / base - 1
             outcome = C.outcome_of(ret, th)
             void = outcome == "flat"
             p_up = pr["prob"] if pr["direction"] == "up" else 1 - pr["prob"]
-            mom = "up" if (bt.get("pct") or 0) >= 0 else "down"
+            mom = "up" if (prev_c is None or base >= prev_c) else "down"
             new.append({
-                "pred_date": d, "resolve_date": r_date, "target": code, "horizon": hz,
+                "pred_date": d, "ref_bar_date": ref, "resolve_date": r_date,
+                "target": code, "horizon": hz,
                 "direction": pr["direction"], "prob": pr["prob"], "p_up": round(p_up, 6),
                 "reason": pr.get("reason", ""), "threshold": th,
-                "base_close": bt["close"], "resolve_close": rt["close"], "ret": ret,
+                "base_close": base, "resolve_close": rc, "ret": ret,
                 "outcome": outcome, "void": void,
                 "hit": None if void else (pr["direction"] == outcome),
                 "hit_always_up": None if void else (outcome == "up"),
@@ -137,11 +160,16 @@ def publish(snap_dates):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--push", action="store_true")
+    ap.add_argument("--reports-only", action="store_true")
     args = ap.parse_args()
     cfg = C.load_cfg()
     snaps = C.list_snapshot_dates()
     if not snaps:
         raise SystemExit("NO_SNAPSHOTS_RUN_FETCH_FIRST")
+    if args.reports_only:
+        pages.write_all(cfg)
+        print("REPORTS_REBUILT=%d" % len(snaps))
+        return
     preds = lock_all(cfg)
     n_new, n_total = settle(cfg, snaps, preds)
     info = pages.write_all(cfg)
@@ -153,3 +181,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+

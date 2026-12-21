@@ -221,10 +221,13 @@ def breadth_html(snap):
 def snapshot_table(snap, cfg):
     rows = []
     for t in cfg["targets"]:
+        if t["code"] not in snap["targets"]:
+            continue
         x = snap["targets"][t["code"]]
         f = x["features"]
         rows.append([
-            e(t["name"]), '<span class="mono faint">%s</span>' % e(t["code"]), e(t["category"]),
+            e(t["name"]), '<span class="mono faint">%s</span>' % e(t["code"]), e(x.get("category", t["category"])),
+            '<span class="mono faint">%s</span>' % e(x.get("bar_date") or snap.get("date", "—")),
             '<span class="mono">%s</span>' % price(x["close"]),
             '<span class="mono %s">%s</span>' % ("up" if (x.get("pct") or 0) > 0 else ("down" if (x.get("pct") or 0) < 0 else "flatc"), pct(x.get("pct"), 2)),
             '<span class="mono">%s</span>' % pct(f.get("ret_5"), 1),
@@ -234,5 +237,5 @@ def snapshot_table(snap, cfg):
             e("是" if f.get("above_ma20") else "否"),
             '<span class="mono">%s</span>' % money(x.get("amount")),
         ])
-    hdr = [("标的", 0), ("代码", 0), ("分类", 0), ("收盘", 0), ("当日", 0), ("近5日", 0), ("近20日", 0), ("20日波动", 0), ("距20日线", 0), ("站上20日线", 0), ("成交额", 0)]
+    hdr = [("标的", 0), ("代码", 0), ("分类", 0), ("锚定日", 0), ("收盘", 0), ("当日", 0), ("近5日", 0), ("近20日", 0), ("20日波动", 0), ("距20日线", 0), ("站上20日线", 0), ("成交额", 0)]
     return table(hdr, rows)

@@ -1,13 +1,29 @@
 {
-  "rules_version": "v1",
+  "rules_version": "v2",
   "horizon_days": 1,
   "targets": [
-    {"code": "000300", "secid": "1.000300", "name": "沪深300", "category": "指数", "threshold": 0.003},
-    {"code": "000852", "secid": "1.000852", "name": "中证1000", "category": "指数", "threshold": 0.003},
-    {"code": "518880", "secid": "1.518880", "name": "黄金ETF华安", "category": "黄金", "threshold": 0.003},
-    {"code": "688256", "secid": "1.688256", "name": "寒武纪", "category": "AI算力", "threshold": 0.005},
-    {"code": "300308", "secid": "0.300308", "name": "中际旭创", "category": "AI硬件", "threshold": 0.005},
-    {"code": "688981", "secid": "1.688981", "name": "中芯国际", "category": "科技/半导体", "threshold": 0.005},
-    {"code": "512200", "secid": "1.512200", "name": "房地产ETF南方", "category": "房地产", "threshold": 0.003}
+    {"code": "000300", "name": "沪深300", "category": "A股·指数", "market": "cn", "source": "tencent", "symbol": "sh000300", "threshold": 0.003},
+    {"code": "000852", "name": "中证1000", "category": "A股·指数", "market": "cn", "source": "tencent", "symbol": "sh000852", "threshold": 0.003},
+    {"code": "399006", "name": "创业板指", "category": "A股·指数", "market": "cn", "source": "tencent", "symbol": "sz399006", "threshold": 0.003},
+    {"code": "518880", "name": "黄金ETF华安", "category": "A股·黄金", "market": "cn", "source": "tencent", "symbol": "sh518880", "threshold": 0.003},
+    {"code": "512200", "name": "房地产ETF南方", "category": "A股·房地产", "market": "cn", "source": "tencent", "symbol": "sh512200", "threshold": 0.003},
+    {"code": "688256", "name": "寒武纪", "category": "A股·AI算力", "market": "cn", "source": "tencent", "symbol": "sh688256", "threshold": 0.005},
+    {"code": "300308", "name": "中际旭创", "category": "A股·AI硬件", "market": "cn", "source": "tencent", "symbol": "sz300308", "threshold": 0.005},
+    {"code": "688981", "name": "中芯国际", "category": "A股·半导体", "market": "cn", "source": "tencent", "symbol": "sh688981", "threshold": 0.005},
+    {"code": "002230", "name": "科大讯飞", "category": "A股·AI应用", "market": "cn", "source": "tencent", "symbol": "sz002230", "threshold": 0.005},
+    {"code": "00700", "name": "腾讯控股", "category": "港股·互联网", "market": "hk", "source": "tencent", "symbol": "hk00700", "threshold": 0.008},
+    {"code": "09988", "name": "阿里巴巴-W", "category": "港股·互联网", "market": "hk", "source": "tencent", "symbol": "hk09988", "threshold": 0.008},
+    {"code": "01810", "name": "小米集团-W", "category": "港股·硬件/汽车", "market": "hk", "source": "tencent", "symbol": "hk01810", "threshold": 0.008},
+    {"code": "03690", "name": "美团-W", "category": "港股·互联网", "market": "hk", "source": "tencent", "symbol": "hk03690", "threshold": 0.008},
+    {"code": "NVDA", "name": "英伟达", "category": "美股·AI算力", "market": "us", "source": "yahoo", "symbol": "NVDA", "threshold": 0.008},
+    {"code": "MSFT", "name": "微软", "category": "美股·云/AI", "market": "us", "source": "yahoo", "symbol": "MSFT", "threshold": 0.008},
+    {"code": "GOOGL", "name": "Alphabet", "category": "美股·搜索/AI", "market": "us", "source": "yahoo", "symbol": "GOOGL", "threshold": 0.008},
+    {"code": "META", "name": "Meta(Facebook)", "category": "美股·社交/AI", "market": "us", "source": "yahoo", "symbol": "META", "threshold": 0.008},
+    {"code": "AMZN", "name": "亚马逊", "category": "美股·云/电商", "market": "us", "source": "yahoo", "symbol": "AMZN", "threshold": 0.008},
+    {"code": "AVGO", "name": "博通", "category": "美股·AI芯片", "market": "us", "source": "yahoo", "symbol": "AVGO", "threshold": 0.008},
+    {"code": "AMD", "name": "AMD", "category": "美股·芯片", "market": "us", "source": "yahoo", "symbol": "AMD", "threshold": 0.008},
+    {"code": "TSLA", "name": "特斯拉", "category": "美股·科技/汽车", "market": "us", "source": "yahoo", "symbol": "TSLA", "threshold": 0.008},
+    {"code": "BTC-USD", "name": "比特币", "category": "加密·BTC", "market": "crypto", "source": "yahoo", "symbol": "BTC-USD", "threshold": 0.010},
+    {"code": "ETH-USD", "name": "以太坊", "category": "加密·ETH", "market": "crypto", "source": "yahoo", "symbol": "ETH-USD", "threshold": 0.010}
   ]
 }
