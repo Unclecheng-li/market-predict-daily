@@ -7,6 +7,8 @@ import subprocess
 
 import common as C
 import pages
+import portfolio as PF
+import portfolio_report as PR
 
 
 def validate(doc, d, cfg):
@@ -68,18 +70,8 @@ def lock_all(cfg):
 
 
 def collect_bars(snap_dates):
-    """code -> {bar_date: close}, merged across all snapshots (handles old + new schema)."""
-    bars = {}
-    for s in snap_dates:
-        doc = C.load_snapshot(s) or {}
-        for code, t in (doc.get("targets") or {}).items():
-            m = bars.setdefault(code, {})
-            if "recent" in t:
-                for d, c in t["recent"]:
-                    m[d] = c
-            elif doc.get("date") and t.get("close") is not None:
-                m[doc["date"]] = t["close"]
-    return bars
+    ohlc = C.collect_ohlc(snap_dates)
+    return {code: {d: v["close"] for d, v in m.items()} for code, m in ohlc.items()}
 
 
 def settle(cfg, snap_dates, preds):
@@ -161,18 +153,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--push", action="store_true")
     ap.add_argument("--reports-only", action="store_true")
+    ap.add_argument("--force-window", action="store_true")
     args = ap.parse_args()
     cfg = C.load_cfg()
+    pcfg = PF.load_pcfg()
     snaps = C.list_snapshot_dates()
     if not snaps:
         raise SystemExit("NO_SNAPSHOTS_RUN_FETCH_FIRST")
     if args.reports_only:
         pages.write_all(cfg)
+        PR.write_all()
         print("REPORTS_REBUILT=%d" % len(snaps))
         return
     preds = lock_all(cfg)
+    _, filled_pre = PF.execute_and_value(pcfg, cfg)
+    doc_p, msg_p = PF.synthesize_and_lock(pcfg, cfg, force=args.force_window)
+    print("PORTFOLIO_DECISION=%s (%s)" % (doc_p["date"] if doc_p else "NONE", msg_p))
+    nav_row, filled_post = PF.execute_and_value(pcfg, cfg)
+    filled_now = filled_pre + filled_post
+    PF.write_state_summary(pcfg, cfg)
     n_new, n_total = settle(cfg, snaps, preds)
     info = pages.write_all(cfg)
+    PR.write_all()
+    navs_short = {k: v["total_nav"] for k, v in nav_row["accounts"].items()}
+    print("PORTFOLIO_FILLED_NOW=%d NAVS=%s" % (filled_now, json.dumps(navs_short)))
     print("SETTLED_NEW=%d TOTAL_RESULTS=%d REPORTS=%s" % (n_new, n_total, json.dumps(info)))
     print("LATEST_SNAPSHOT=%s" % snaps[-1])
     if args.push:

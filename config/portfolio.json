@@ -1,0 +1,24 @@
+{
+  "rules_version": "pt_v1",
+  "note": "模拟盘参数：费率/滑点为模型假设（非实时税费建议），锁定后不因历史美化而修改；展示固定汇率仅用于加总展示，不随日波动。",
+  "decision_window_bj": ["16:00", "18:30"],
+  "initial_cash": {"CNY": 1000000, "HKD": 1000000, "USD": 100000},
+  "display_fx": {"CNY": 1.0, "HKD": 0.92, "USD": 7.2},
+  "ai_max_single_weight": 0.2,
+  "signal_up_weight": 0.1,
+  "fees": {
+    "cn_stock": {"commission_rate": 0.00025, "min_commission": 5.0, "tax_buy": 0.0, "tax_sell": 0.0005, "slippage_bps": 10},
+    "cn_etf": {"commission_rate": 0.00025, "min_commission": 5.0, "tax_buy": 0.0, "tax_sell": 0.0, "slippage_bps": 10},
+    "hk": {"commission_rate": 0.0003, "min_commission": 0.0, "tax_buy": 0.001, "tax_sell": 0.001, "slippage_bps": 15},
+    "us": {"commission_rate": 0.0002, "min_commission": 0.0, "tax_buy": 0.0, "tax_sell": 0.0, "slippage_bps": 10},
+    "crypto": {"commission_rate": 0.001, "min_commission": 0.0, "tax_buy": 0.0, "tax_sell": 0.0, "slippage_bps": 20}
+  },
+  "lot_default": {"cn": 100, "hk": 100, "us": 0.001, "crypto": 0.0001},
+  "lot_override": {"00700": 100, "09988": 100, "01810": 200, "03690": 100},
+  "accounts": [
+    {"id": "ai_free", "mode": "ai", "label": "AI 自由组合"},
+    {"id": "signal_bot", "mode": "signal", "label": "信号机械跟随（预测 up 给10%）"},
+    {"id": "buy_hold", "mode": "buy_hold", "label": "等权买入持有基准"}
+  ],
+  "max_price_lag_days_note": "若最新价 bar_date 距当前运行日超过 7 个自然日视为停牌/数据异常，暂停该股调仓"
+}

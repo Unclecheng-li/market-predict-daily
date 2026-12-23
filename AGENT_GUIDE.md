@@ -1,46 +1,66 @@
-# AGENT_GUIDE · 每日自动化执行手册（v2）
+# AGENT_GUIDE · 每日自动化执行手册（含模拟盘 v3）
 
-> 面向前来接手的自动化 Agent。项目目录 `C:\Users\UncleC\WorkBuddy\2026-12-22-03-02-41\market-predict-daily`；Python 用系统解释器 `C:\Python314\python.exe`（不要用 `~/.workbuddy/binaries` 里那个，已损坏），命令走 PowerShell 工具。
+> 面向前来接手的自动化 Agent。项目目录 `C:\Users\UncleC\WorkBuddy\2026-12-22-03-02-41\market-predict-daily`；Python 用 `C:\Python314\python.exe`（不要用 `~/.workbuddy/binaries` 里那个），命令走 PowerShell 工具，工作目录为项目根目录。
 
-## 步骤
+## 第 1 步：抓快照 + 执行已到期订单 + 查门禁（纯代码）
 
-1. 抓快照：`& "C:\Python314\python.exe" "scripts\fetch.py"`（cwd 为项目根目录）。
-   - 产出 `data/snapshots/<RUN_DATE>.json`（同名已存在则保留不改）与 `data/LATEST_CONTEXT.md`。
-   - 记下输出里的 `RUN_DATE=<D>`（北京日期）；命令失败则直接汇报错误，不要继续。
-2. 读取 `data/LATEST_CONTEXT.md`，确认 D、23 个标的的锚定日（锚定日列）与行情/情绪/特征。
-3. 若 `predictions/YYYY/MM/<D>.json` 不存在，生成今天预测（UTF-8、无 BOM）：
-   - 对 `config/targets.json` 全部 23 个 code 各给 1 条，不能多也不能少
-   - `direction` 只能是 `up` 或 `down`；`prob` 是 0.5–0.95 的数字（方向置信度）
-   - `ref_bar_date` 必须**逐字等于**上下文中该标的「锚定日」列（不同市场锚定日不同：A股/港股为 D 日，美股为最近一个已收盘交易日，加密为最近一个已完成 UTC 日）
-   - `reason` ≤120 字：引用上下文中的数字（涨跌、涨跌家数、涨停/跌停、连板、成交额、5日/20日涨跌、波动率、20日线位置等）或锚定日及之前已公开的真实信息；禁止编造
+```powershell
+& "C:\Python314\python.exe" "scripts\fetch.py"
+& "C:\Python314\python.exe" "scripts\portfolio.py" pre
+& "C:\Python314\python.exe" "scripts\portfolio.py" gate
+```
 
-### 输出 JSON 结构
+- 记下 `fetch.py` 输出的 `RUN_DATE`；报错则停止并汇报。
+- `portfolio.py pre` 执行已到期开盘订单、估值并生成 `portfolio/STATE_SUMMARY.md`（AI 调仓的唯一持仓依据）。
+- `gate` 输出 `GATE=OPEN` 或 `GATE=CLOSED`：
+  - **OPEN**（北京时间 16:00–18:30 工作日且当日 A 股收盘数据已入库）：才允许写新预测与调仓草稿。
+  - **CLOSED**（半夜/盘中/节假日/周末）：**不要写新预测，也不要写调仓草稿**，直接跳到第 3 步结算并推送。
+
+## 第 2 步（仅 GATE=OPEN）：写预测 + 写 AI 调仓草稿
+
+先读 `data/LATEST_CONTEXT.md` 与 `portfolio/STATE_SUMMARY.md`。
+
+1) 预测文件 `predictions/YYYY/MM/<RUN_DATE>.json`（若不存在）：
+- 23 个标的各 1 条，`ref_bar_date` 逐字等于上下文「锚定日」列
+- `direction` ∈ {up, down}，`prob` ∈ [0.5, 0.95]（方向置信度），`reason` ≤120 字（引用快照数字）
+- 顶层：`date`、`generated_at`、`model="workbuddy"`、`prompt_version="p2"`、`rules_version="v2"`、`market_summary`、`evidence_notes=[]`
+
+2) 调仓草稿 `portfolio/ai_drafts/YYYY/MM/<RUN_DATE>.json`（当日正式决策未存在时）：
+- 对**全部 20 个可交易代码**给目标权重（指数 000300/000852/399006 不可交易，不要写）：
+  - CNY（6）：518880、512200、688256、300308、688981、002230
+  - HKD（4）：00700、09988、01810、03690
+  - USD（10）：NVDA、MSFT、GOOGL、META、AMZN、AVGO、AMD、TSLA、BTC-USD、ETH-USD
+- 单标的 ∈ [0, 0.2]；每个币种内部权重之和 ≤ 1.0（其余为现金）；不做空、不加杠杆
+
+JSON 结构（数值仅为示例，20 个代码一个不少）：
 
 ```json
 {
-  "date": "YYYY-MM-DD",
-  "generated_at": "YYYY-MM-DDTHH:MM:SS+0800",
+  "date": "RUN_DATE",
   "model": "workbuddy",
-  "prompt_version": "p2",
-  "rules_version": "v2",
-  "market_summary": "一句话（≤120 字）",
-  "evidence_notes": [],
-  "predictions": [
-    {"target": "000300", "ref_bar_date": "2026-12-22", "direction": "up", "prob": 0.55, "reason": "……"},
-    {"target": "NVDA", "ref_bar_date": "2026-12-21", "direction": "down", "prob": 0.56, "reason": "……"}
-  ]
+  "prompt_version": "tp1",
+  "rules_version": "pt_v1",
+  "summary": "一句话调仓思路（≤120字，引用具体数据）",
+  "weights": {"518880": 0.05, "512200": 0.05, "688256": 0.0, "300308": 0.0, "688981": 0.0, "002230": 0.0, "00700": 0.1, "09988": 0.0, "01810": 0.0, "03690": 0.0, "NVDA": 0.1, "MSFT": 0.05, "GOOGL": 0.0, "META": 0.0, "AMZN": 0.0, "AVGO": 0.0, "AMD": 0.0, "TSLA": 0.0, "BTC-USD": 0.0, "ETH-USD": 0.0}
 }
 ```
 
-4. 锁定 + 结算 + 报告 + 推送：`& "C:\Python314\python.exe" "scripts\daily.py" --push`
-   - 脚本负责：校验 schema 与锚定日 → 追加 `prev_hash/hash/locked_at` 锁定 → 用各标的锚定日之后第一根日线结算到期预测 → 重建 `index.html`、`daily/`、`weekly/`、`monthly/` → commit + push。
-   - 报 `INVALID_PREDICTION` / `HASH_CHAIN_MISMATCH` / `GIT_PUSH_FAILED` 时：原样汇报错误，不要自行修改预测、快照、结果或规则文件。
-   - 若输出 `GIT_NOTHING_TO_COMMIT`：今天非交易日或已执行过，直接结束。
-5. 最终回复 3–6 行：RUN_DATE、四大市场代表标的预测摘要（各举 1–2 个）、今日结算 n 中 k、是否已推送 GitHub。
+## 第 3 步：统一锁定、结算、出报告、推送
+
+```powershell
+& "C:\Python314\python.exe" "scripts\daily.py" --push
+```
+
+脚本顺序：先成交已到期旧订单 → 窗口内合成并锁定正式组合决策（含 signal_bot 与首日 buy_hold 基准）→ 再成交估值 → 锁预测并结算 → 重建预测与模拟盘页面 → commit & push。
+
+## 第 4 步：汇报
+
+- `GIT_NOTHING_TO_COMMIT`：今天已跑过或非交易日无事发生，简短说明。
+- 报错（`HASH_CHAIN_MISMATCH` / `PORTFOLIO_HASH_CHAIN_MISMATCH` / `GIT_*`）：原样汇报，不改文件。
+- 正常：4–7 行汇报 RUN_DATE、GATE、预测代表标的摘要、调仓思路一句话、模拟盘三账户净值与新成交笔数、是否已推送。
 
 ## 禁止事项
 
-- 不修改 `RULES.md`、`config/targets.json`、`scripts/` 判分逻辑
-- 不修改 `data/snapshots/`、已锁定预测文件、`data/results.jsonl`
-- 不使用锚定日收盘之后才公开的信息；不编造新闻、数据或外部引用
-
+- 禁止使用 `--force-window`（仅限人工离线测试）
+- 禁止修改 `RULES.md`、`RULES_PORTFOLIO.md`、`config/`、`scripts/`、`portfolio/decisions/`、`portfolio/ledger.jsonl`、`portfolio/nav.jsonl`、`data/snapshots/`、`data/results.jsonl` 及任何已锁定文件
+- 禁止使用各标的 `ref_bar_date` 收盘之后才公开的信息

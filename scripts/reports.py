@@ -71,7 +71,8 @@ def shell(title, body, prefix="", active=""):
         return '<a href="%s"%s>%s</a>' % (href, ' class="on"' if on else "", label)
     nav = (
         '<div class="top"><div class="brand"><span class="dot"></span>市场预测日报</div><nav>'
-        + nl(prefix + "index.html", "首页", active == "home")
+        + nl(prefix + "index.html", "预测首页", active == "home")
+        + nl(prefix + "portfolio/index.html", "模拟盘", active == "portfolio")
         + nl(prefix + "index.html#rules", "规则")
         + nl(GH + "/blob/main/RULES.md", "判分合同")
         + nl(GH, "GitHub")

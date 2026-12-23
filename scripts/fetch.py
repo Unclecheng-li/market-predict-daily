@@ -240,7 +240,7 @@ def fetch_target(t, attempts=2):
                 "open": last["open"], "high": last["high"], "low": last["low"],
                 "volume": last["volume"], "amount": last["amount"],
                 "features": _features(bars),
-                "recent": [[b["date"], b["close"]] for b in bars[-10:]],
+                "recent": [[b["date"], b["open"], b["close"]] for b in bars[-10:]],
             }
         except Exception as e:  # noqa
             err = e

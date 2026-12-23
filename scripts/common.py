@@ -210,3 +210,33 @@ def summarize(results, cfg):
         })
     s["cum"] = cum
     return s
+
+
+def collect_ohlc(snap_dates):
+    """code -> {bar_date: {"open": float|None, "close": float}} merged across snapshots.
+
+    Handles v2 tuples [date, open, close], legacy [date, close], and legacy snapshots
+    without 'recent' (only their own bar date has a known open).
+    """
+    out = {}
+    for s in snap_dates:
+        doc = load_snapshot(s) or {}
+        for code, t in (doc.get("targets") or {}).items():
+            m = out.setdefault(code, {})
+            if "recent" in t:
+                for row in t["recent"]:
+                    if len(row) >= 3:
+                        d, o, c = row[0], row[1], row[2]
+                    else:
+                        d, c = row[0], row[1]
+                        o = t.get("open") if d == (t.get("bar_date") or doc.get("date")) else None
+                    if m.get(d) is None or m[d].get("open") is None:
+                        m[d] = {"open": o, "close": c}
+                    else:
+                        m[d]["close"] = c
+            elif t.get("close") is not None:
+                d0 = t.get("bar_date") or doc.get("date")
+                if d0:
+                    m[d0] = {"open": t.get("open"), "close": t["close"]}
+    return out
+
