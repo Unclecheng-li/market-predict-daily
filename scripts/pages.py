@@ -24,6 +24,32 @@ def _target_hdr():
     return [("标的", 0), ("代码", 0), ("分类", 0), ("已结算", 0), ("命中", 0), ("AI", 0), ("常数看涨", 0), ("动量", 0), ("Brier", 0)]
 
 
+def _pred_detail_table(pred_date, doc, results, latest_snap, tmap):
+    rmap = {(r["pred_date"], r["target"]): r for r in results}
+    rows = []
+    for pr in doc.get("predictions") or []:
+        code = pr["target"]
+        t = tmap.get(code, {"name": code, "category": ""})
+        ref = pr.get("ref_bar_date") or pred_date
+        hit_row = rmap.get((pred_date, code))
+        if hit_row:
+            st_html = outcome_html(hit_row) + " " + hit_html(hit_row) + ' <span class="faint mono">(%s)</span>' % e(hit_row["resolve_date"][5:])
+        else:
+            lb = ((latest_snap.get("targets") or {}).get(code) or {}).get("bar_date") or latest_snap.get("run_date") or "—"
+            st_html = '<span class="tag void">待结算</span> <span class="faint mono">(最新bar %s)</span>' % e(lb)
+        rows.append([
+            e(t["name"]) + ' <span class="mono faint">%s</span>' % e(code),
+            e(t.get("category", "")),
+            '<span class="mono">%s</span>' % e(ref),
+            pill(pr["direction"]),
+            '<span class="mono">%s</span>' % pct(pr["prob"], 0, False),
+            st_html,
+            '<span class="mut">%s</span>' % e(pr.get("reason", "")),
+        ])
+    hdr = [("标的", 0), ("分类", 0), ("锚定日", 0), ("方向", 0), ("置信度", 0), ("结算结果 / 进度", 0), ("理由", 0)]
+    return table(hdr, rows)
+
+
 def daily_page(R, snaps, preds, by_resolve, results_all, cfg):
     tmap = target_map(cfg)
     snap = load_snapshot(R)
@@ -63,23 +89,13 @@ def daily_page(R, snaps, preds, by_resolve, results_all, cfg):
     else:
         parts.append('<p class="note">今日无到期结算（首日或休市）。</p>')
 
-    # 2) tonight's prediction (anchored on R close)
-    parts.append('<h2 class="sec">今日盘后预测 · 锚定 %s 收盘 → %s 收盘</h2>' % (e(R), e(next_d or "下一交易日")))
+    # 2) predictions anchored at each market's latest completed bar
+    parts.append('<h2 class="sec">盘后预测明细（文件日期 %s · 各标的按自身锚定日结算）</h2>' % e(R))
     if doc and doc.get("predictions"):
         if doc.get("market_summary"):
             parts.append('<p class="note"><b>市场判断</b>：%s</p>' % e(doc["market_summary"]))
-        rows = []
-        for pr in doc["predictions"]:
-            t = tmap.get(pr["target"], {"name": pr["target"], "category": ""})
-            rows.append([
-                e(t["name"]) + ' <span class="mono faint">%s</span>' % e(pr["target"]),
-                e(t.get("category", "")),
-                pill(pr["direction"]),
-                '<span class="mono">%s</span>' % pct(pr["prob"], 0, False),
-                '<span class="mut">%s</span>' % e(pr.get("reason", "")),
-            ])
-        hdr = [("标的", 0), ("分类", 0), ("方向", 0), ("置信度", 0), ("理由", 0)]
-        parts.append(table(hdr, rows))
+        latest_snap = load_snapshot(snaps[-1]) or {}
+        parts.append(_pred_detail_table(R, doc, results_all, latest_snap, tmap))
         notes = doc.get("evidence_notes") or []
         if notes:
             parts.append('<p class="faint">外部线索：%s</p>' % e("；".join(notes)))
@@ -133,6 +149,22 @@ def index_page(snaps, preds, by_resolve, results, cfg):
         % e(cfg.get("rules_version"))
     )
     parts.append(kpi_row(S))
+    pred_dates = sorted([d for d in preds if preds.get(d) and preds[d].get("predictions")])
+    latest_snap = load_snapshot(snaps[-1]) if snaps else {}
+    tmap = target_map(cfg)
+    if pred_dates:
+        pd_latest = pred_dates[-1]
+        parts.append('<h2 class="sec">最新一期预测明细（文件日期 %s，共 %d 标的）<a style="font-size:12px;margin-left:10px" href="daily/%s.html">日报页 →</a></h2>'
+                     % (e(pd_latest), len(preds[pd_latest]["predictions"]), e(pd_latest)))
+        parts.append(_pred_detail_table(pd_latest, preds[pd_latest], results, latest_snap or {}, tmap))
+        shifted = []
+        for d in pred_dates:
+            doc_d = preds[d]
+            cn_ref = next((x.get("ref_bar_date") for x in doc_d["predictions"] if x["target"] == "000300"), None)
+            if cn_ref and cn_ref != d and d != "2026-12-21":
+                shifted.append("%s(A股锚定%s)" % (d, cn_ref))
+        if shifted:
+            parts.append('<p class="faint">数据说明：以下早期记录由非盘后窗口的补跑任务生成，文件日期与 A 股锚定 bar 不一致：%s。所有锁定预测均不删改，统一按各自锚定 bar 的下一根日线如实结算；自管道修复后 run_date=A股锚定日，并启用 15:40–19:00 门禁。</p>' % e("、".join(shifted)))
     parts.append(chart_svg(S["cum"]))
     parts.append('<p class="faint">横轴为结算顺序（每个点 = 一条已结算预测）；纵轴为累计命中率。平盘（±阈值内）不计入。</p>')
 

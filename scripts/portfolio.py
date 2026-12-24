@@ -58,7 +58,7 @@ def decision_gate(pcfg, force=False):
     if force:
         return True, "forced (manual override)"
     bj = now_bj()
-    w0, w1 = pcfg.get("decision_window_bj", ["16:00", "18:30"])
+    w0, w1 = pcfg.get("decision_window_bj", ["15:40", "19:00"])
     hm = bj.strftime("%H:%M")
     if not (w0 <= hm <= w1):
         return False, "outside decision window (%s-%s BJ), now %s" % (w0, w1, hm)

@@ -97,7 +97,7 @@ AI 输入只能包含：`data/LATEST_CONTEXT.md`、代码生成的 `portfolio/ST
 
 ## 9. 决策窗口门禁
 
-- 允许生成**新**预测与**新**调仓决策的条件（`scripts/portfolio.py gate` 输出 `GATE=OPEN`）：北京时间在 `config` 的 `decision_window_bj`（默认 **16:00–18:30**）内、周一至周五、最新快照的 `run_date` 等于今天且 A 股 `bar_date` 等于今天（自动排除节假日与盘中未收盘）。
+- 允许生成**新**预测与**新**调仓决策的条件（`scripts/portfolio.py gate` 输出 `GATE=OPEN`）：北京时间在 `config` 的 `decision_window_bj`（默认 **15:40–19:00**）内、周一至周五、最新快照的 CN 锚定日 `run_date` 等于今天且 A 股 `bar_date` 等于今天（自动排除节假日与盘中未收盘）。快照文件名与 `run_date` 均取 A 股锚定收盘日，而非补跑发生的日历日。
 - 门禁关闭时：照常执行已锁定订单、估值、结算预测、重建报告，**不生成新预测文件、不生成新调仓决策**（解决非 16:30 时段触发导致的锚定错位）。
 - `--force-window` 仅供离线仿真测试使用，自动化任务禁止使用。
 

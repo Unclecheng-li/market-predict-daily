@@ -10,3 +10,5 @@
 - 生成 v2 预测：predictions/2026/12/2026-12-24.json，23 条；A股普跌延续看空（黄金ETF看多），港股动量看多，美股AI看多（AMD过热看空），BTC/ETH看多；evidence_notes 留空。
 - daily.py --push 成功：LOCKED=1ff3f4daca；SETTLED_NEW=15（12-23 预测：13 A/港股 + BTC/ETH），有效 14 中 7（1 条黄金ETF平盘 void），累计结果 22；PUSHED=1。
 - 观察：12-23 预测中的美股 8 条仍未结算（快照美股日线锚定停在 12-21），需留意后续补齐。
+- 22:46 二次触发（RUN_DATE=2026-12-24）：SNAPSHOT_EXISTS_KEPT_IMMUTABLE；portfolio pre FILLED_NOW=0；GATE=CLOSED（outside window，now 22:47）→ 未写预测/草稿；daily.py --push：DECISION=NONE、SETTLED_NEW=0、TOTAL_RESULTS=22、PUSHED=1（commit 80d59a9，工作区干净）。
+- 关键问题：自动化触发时间（22:xx）长期落在 16:00–18:30 窗口外，模拟盘至今无任何 decision/ledger，三账户全现金 NAV=1.0；需调整触发时间到窗口内。

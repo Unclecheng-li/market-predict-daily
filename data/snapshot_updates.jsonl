@@ -1,0 +1,1 @@
+{"ts": "2026-12-24T23:34:20+0800", "run_date": "2026-12-24", "old_fetched_at": "2026-12-24T02:48:05+0800", "reason": "snapshot merged with newly arrived completed bars; prior bars kept unchanged", "old_sha256": "bf78ef1ff0201942fe6dbd74df3826c48268679d2bf6437244354073767a39a7", "new_sha256": "3ff864de8a8197fac09aa0a73cf3c2d84d2a8bbcdc7484dab9b583f4b32b2dda"}

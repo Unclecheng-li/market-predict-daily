@@ -1,7 +1,7 @@
 {
   "rules_version": "pt_v1",
   "note": "模拟盘参数：费率/滑点为模型假设（非实时税费建议），锁定后不因历史美化而修改；展示固定汇率仅用于加总展示，不随日波动。",
-  "decision_window_bj": ["16:00", "18:30"],
+  "decision_window_bj": ["15:40", "19:00"],
   "initial_cash": {"CNY": 1000000, "HKD": 1000000, "USD": 100000},
   "display_fx": {"CNY": 1.0, "HKD": 0.92, "USD": 7.2},
   "ai_max_single_weight": 0.2,

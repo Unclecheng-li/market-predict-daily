@@ -230,13 +230,13 @@ def collect_ohlc(snap_dates):
                     else:
                         d, c = row[0], row[1]
                         o = t.get("open") if d == (t.get("bar_date") or doc.get("date")) else None
-                    if m.get(d) is None or m[d].get("open") is None:
+                    if d not in m:
                         m[d] = {"open": o, "close": c}
-                    else:
-                        m[d]["close"] = c
+                    elif m[d].get("open") is None and o is not None:
+                        m[d]["open"] = o  # fill missing open only; never rewrite a stored close
             elif t.get("close") is not None:
                 d0 = t.get("bar_date") or doc.get("date")
-                if d0:
+                if d0 and d0 not in m:
                     m[d0] = {"open": t.get("open"), "close": t["close"]}
     return out
 

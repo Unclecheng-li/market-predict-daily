@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from common import (
     load_cfg, target_map, snapshot_path, read_json, write_json, write_text,
     load_snapshot, load_results, summarize, now_iso, p, CN_TZ,
+    canonical as C_canonical,
 )
 
 HDR = {
@@ -27,9 +28,12 @@ BREADTH_FS = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23"
 
 def http_json(url, retries=2, timeout=18, headers=None):
     last = None
+    hdrs = dict(headers or HDR)
+    hdrs["Cache-Control"] = "no-cache"
+    hdrs["Pragma"] = "no-cache"
     for i in range(retries):
         try:
-            req = urllib.request.Request(url, headers=headers or HDR)
+            req = urllib.request.Request(url, headers=hdrs)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.loads(r.read().decode("utf-8", "ignore"))
         except Exception as e:  # noqa
@@ -175,9 +179,19 @@ def fetch_breadth_sina():
     base = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center."
 
     def sget(url):
-        req = urllib.request.Request(url, headers=SINA_HDR)
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return r.read().decode("gbk", "ignore")
+        last = None
+        for i in range(4):
+            try:
+                req = urllib.request.Request(url, headers=SINA_HDR)
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    txt = r.read().decode("gbk", "ignore")
+                if txt and txt.strip():
+                    return txt
+                last = RuntimeError("empty sina body")
+            except Exception as e:  # noqa
+                last = e
+            time.sleep(1.2 * (i + 1))
+        raise last
 
     total = int(sget(base + "getHQNodeStockCount?node=hs_a").strip().strip('"'))
     pages = max(1, math.ceil(total / 100))
@@ -187,7 +201,7 @@ def fetch_breadth_sina():
         return json.loads(sget(u)) or []
 
     items = []
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         for chunk in ex.map(page, range(1, pages + 1)):
             items.extend(chunk)
     return _agg_breadth(items, "sina")
@@ -250,7 +264,7 @@ def fetch_target(t, attempts=2):
 
 def build_snapshot():
     cfg = load_cfg()
-    run_date = datetime.now(CN_TZ).strftime("%Y-%m-%d")
+    fetched_wall = datetime.now(CN_TZ).strftime("%Y-%m-%d %H:%M:%S")
     targets = {}
     with ThreadPoolExecutor(max_workers=6) as ex:
         futs = {t["code"]: ex.submit(fetch_target, t) for t in cfg["targets"]}
@@ -270,9 +284,50 @@ def build_snapshot():
     zt = fetch_zt_pool(cn_bar)
     if isinstance(zt.get("qdate"), int) and str(zt["qdate"]) != cn_bar.replace("-", ""):
         zt["note"] = "qdate mismatch"
-    return {"run_date": run_date, "fetched_at": now_iso(),
+    return {"run_date": cn_bar, "fetched_at": now_iso(), "fetched_wall_bj": fetched_wall,
             "source": "tencent+yahoo+eastmoney/sina",
             "breadth": breadth, "limit_pool": zt, "targets": targets}
+
+
+def _row3(row, default_open=None):
+    if len(row) >= 3:
+        return [row[0], row[1], row[2]]
+    return [row[0], default_open, row[1]]
+
+
+def merge_snapshot(existing, new):
+    """Merge recent bars first-seen (never alter previously stored bars), update anchor fields."""
+    out = json.loads(json.dumps(new))
+    out["revised_from_fetched_at"] = existing.get("fetched_at")
+    if out.get("breadth") is None and existing.get("breadth") is not None:
+        out["breadth"] = existing["breadth"]
+        out["limit_pool"] = existing.get("limit_pool")
+    old_targets = existing.get("targets") or {}
+    for code, t in out["targets"].items():
+        merged = {}
+        ot = old_targets.get(code) or {}
+        for row in ot.get("recent") or []:
+            r = _row3(row, ot.get("open") if row[0] == ot.get("bar_date") else None)
+            merged[r[0]] = r
+        for row in t.get("recent") or []:
+            r = _row3(row, t.get("open"))
+            if r[0] not in merged:
+                merged[r[0]] = r
+            elif merged[r[0]][1] is None and r[1] is not None:
+                merged[r[0]][1] = r[1]
+        ds = sorted(merged.keys())[-12:]
+        t["recent"] = [merged[d] for d in ds]
+        if (ot.get("bar_date") or "") > t["bar_date"]:
+            # fetched data older than stored anchor: keep stored top fields, only merge history
+            t["bar_date"] = ot.get("bar_date")
+            t["close"] = ot.get("close")
+            t["open"] = ot.get("open")
+            t["pct"] = ot.get("pct")
+            t["features"] = ot.get("features")
+    for code, ot in old_targets.items():
+        if code not in out["targets"]:
+            out["targets"][code] = ot
+    return out
 
 
 def fmt_pct(x, digits=2, sign=True):
@@ -343,19 +398,36 @@ def write_context(snapshot, cfg):
 
 
 def main():
+    import hashlib
     cfg = load_cfg()
     snap = build_snapshot()
-    d = snap["run_date"]
+    d = snap["run_date"]  # CN anchor bar_date (trading session date, never wall-clock date)
     path = snapshot_path(d)
     existing = read_json(path)
     created = existing is None
+    revised = False
     if created:
         write_json(path, snap)
     else:
-        snap = existing
-        print("SNAPSHOT_EXISTS_KEPT_IMMUTABLE")
+        merged = merge_snapshot(existing, snap)
+        changed = json.dumps(merged["targets"], sort_keys=True) != json.dumps(existing.get("targets"), sort_keys=True)
+        if changed:
+            old_h = hashlib.sha256(C_canonical(existing).encode("utf-8")).hexdigest()
+            write_json(path, merged)
+            new_h = hashlib.sha256(C_canonical(merged).encode("utf-8")).hexdigest()
+            log_p = p("data", "snapshot_updates.jsonl")
+            import os
+            os.makedirs(os.path.dirname(log_p), exist_ok=True)
+            with open(log_p, "a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps({"ts": now_iso(), "run_date": d,
+                                    "old_fetched_at": existing.get("fetched_at"),
+                                    "reason": "snapshot merged with newly arrived completed bars; prior bars kept unchanged",
+                                    "old_sha256": old_h, "new_sha256": new_h}, ensure_ascii=False) + "\n")
+            revised = True
+        snap = merged if changed else existing
+        print("SNAPSHOT_MERGED_CHANGED=%d (prior bars immutable)" % int(changed))
     write_context(snap, cfg)
-    print("RUN_DATE=%s NEW=%s TARGETS=%d" % (d, int(created), len(snap["targets"])))
+    print("RUN_DATE=%s NEW=%s REVISED=%s TARGETS=%d" % (d, int(created), int(revised), len(snap["targets"])))
     print("SNAPSHOT_PATH=data/snapshots/%s.json" % d)
     print("CONTEXT_PATH=data/LATEST_CONTEXT.md")
 
